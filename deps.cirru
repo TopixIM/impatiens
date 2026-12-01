@@ -1,16 +1,16 @@
 
-{} (:calcit-version |0.46.0)
+{} (:calcit-version |0.53.0)
   :version |0.1.1
-  :dependencies $ {} (|Cumulo/cumulo-reel.calcit |0.3.14)
-    |Cumulo/cumulo-util.calcit |0.0.53
-    |Respo/reel.calcit |0.11.10
-    |Respo/respo-feather.calcit |0.6.14
-    |Respo/respo-markdown.calcit |0.9.10
-    |Respo/respo-message.calcit |0.4.12
-    |Respo/respo-ui.calcit |0.16.6
-    |Respo/respo.calcit |0.20.0
-    |calcit-lang/calcit-wss |0.2.48
-    |calcit-lang/calcit.std |0.2.60
-    |calcit-lang/js-ffi |0.2.26
-    |calcit-lang/recollect |0.3.15-calcit.0.46.0
-    |mvc-works/ws-edn.calcit |0.3.4
+  :dependencies $ {} (|Cumulo/cumulo-reel.calcit |0.3.17)
+    |Cumulo/cumulo-util.calcit |0.0.58
+    |Respo/reel.calcit |0.11.16
+    |Respo/respo-feather.calcit |0.6.18
+    |Respo/respo-markdown.calcit |0.9.14
+    |Respo/respo-message.calcit |0.4.15
+    |Respo/respo-ui.calcit |0.16.11
+    |Respo/respo.calcit |0.20.5
+    |calcit-lang/calcit-wss |0.2.51
+    |calcit-lang/calcit.std |0.2.65
+    |calcit-lang/js-ffi |0.2.31
+    |calcit-lang/recollect |0.3.18
+    |mvc-works/ws-edn.calcit |0.3.10

@@ -116,7 +116,7 @@
                 hud! |error error
             , &unit
           :examples $ []
-          :schema $ quote $ Fn Raw (-> Unit) (:generics Raw) (:features :js-ffi :state)
+          :schema $ quote $ Fn Raw (-> Unit) (:generics Raw) (:features :js-ffi :state) (:open :decode)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if
@@ -709,6 +709,7 @@
           :schema $ quote $ Fn Input
             -> $ Map Tag Dynamic
             :generics Input
+            :open :decode
         'database $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def database
             Db :sessions ({}) :users ({}) :messages $ {}
@@ -834,7 +835,7 @@
                 _ $ raise "|Unsupported operation"
               raise "|Expected operation enum"
           :examples $ []
-          :schema $ quote $ Fn Input (-> Op) (:generics Input)
+          :schema $ quote $ Fn Input (-> Op) (:generics Input) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
             :code $ quote $ let
                 typed $ Op :message/send "|hello 🌸"
@@ -870,6 +871,7 @@
           :schema $ quote $ Fn Input
             -> $ Option String
             :generics Input
+            :open :decode
         'decode-router $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-router (raw)
             let
@@ -978,6 +980,7 @@
           :schema $ quote $ Fn Input
             -> $ Option RouterView
             :generics Input
+            :open :decode
         'normalize-optional-user $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-optional-user (raw)
             if (nil? raw) None $ if (enum? raw)
@@ -991,6 +994,7 @@
           :schema $ quote $ Fn Input
             -> $ Option UserView
             :generics Input
+            :open :decode
         'normalize-router-view $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-router-view (raw)
             let
