@@ -228,7 +228,7 @@
                           d! $ app.schema/Op :message/send $ :draft state
                           d! $ app.schema/DraftOp :chatroom $ assoc state :draft |
                       , &unit
-                  =< 8 nil
+                  space-x 8
                   button
                     {} (:style style/button)
                       :on-click $ fn (e d!)
@@ -251,9 +251,9 @@
               div
                 {} $ :style $ {} (:width 72) (:white-space :nowrap) (:overflow :hidden) (:text-overflow :ellipsis) (:flex-shrink 0) (:text-align :right)
                 if followed? None $ Some $ <> (str username |:)
-              =< 8 nil
+              space-x 8
               <> (:text message) ui/flex
-              =< 8 nil
+              space-x 8
               <>
                 format-message-time $ :time message
                 {}
@@ -305,7 +305,7 @@
             respo-ui.core :refer $ hsl
             respo-ui.core :as ui
             respo.core :refer $ defcomp list-> <> span div input button
-            respo.comp.space :refer $ =<
+            respo.comp.space :refer $ space-x
             app.style :as style
             app.browser :as adapter
     'app.comp.container $ %{} 'FileEntry
@@ -357,21 +357,21 @@
             div
               {} $ :class-name css-reel
               <> $ str "|Length: " size
-              =< 8 nil
+              space-x 8
               span $ {} (:inner-text |Reset) (:class-name css-click)
                 :on-click $ fn (_event d!)
                   hint-fn $ Fn respo.schema/RespoEvent
                     Fn app.schema/ClientOp $ -> Unit
                     -> Unit
                   d! $ app.schema/Op :reel/reset
-              =< 8 nil
+              space-x 8
               span $ {} (:inner-text |Merge) (:class-name css-click)
                 :on-click $ fn (_event d!)
                   hint-fn $ Fn respo.schema/RespoEvent
                     Fn app.schema/ClientOp $ -> Unit
                     -> Unit
                   d! $ app.schema/Op :reel/merge
-              =< 8 nil
+              space-x 8
               span $ {} (:inner-text |Persist) (:class-name css-click)
                 :on-click $ fn (_event d!)
                   hint-fn $ Fn respo.schema/RespoEvent
@@ -417,7 +417,7 @@
             respo-ui.core :as ui
             respo.core :refer $ defcomp <> div span button title
             respo.comp.inspect :refer $ comp-inspect
-            respo.comp.space :refer $ =<
+            respo.comp.space :refer $ space-x
             app.comp.header :refer $ comp-header
             app.comp.profile :refer $ comp-profile
             app.comp.login :refer $ comp-login
@@ -501,13 +501,13 @@
                         Fn app.schema/ClientOp $ -> Unit
                         -> Unit
                       d! $ app.schema/DraftOp :login $ assoc state :username (adapter/event-value e)
-              =< nil 8
+              space-y 8
               div
                 {} $ :style $ {}
                 button $ {} (:inner-text "|Sign up")
                   :style $ merge style/button
                   :on-click $ on-submit (:username state) (:password state) true
-                =< 8 nil
+                space-x 8
                 button $ {} (:inner-text "|Sign in")
                   :style $ merge style/button
                   :on-click $ on-submit (:username state) (:password state) false
@@ -533,7 +533,7 @@
         :code $ quote $ ns app.comp.login
           :require
             respo.core :refer $ defcomp <> div input button span
-            respo.comp.space :refer $ =<
+            respo.comp.space :refer $ space-x space-y
             respo.comp.inspect :refer $ comp-inspect
             respo-ui.core :as ui
             respo-md.comp.md :refer $ comp-md-block
@@ -550,7 +550,7 @@
                 {} $ :padding 16
               div ({})
                 <> $ str "|Hello! " $ :name user
-              =< nil 40
+              space-y 40
               div ({})
                 button
                   {} (:style style/button) (:on-click on-log-out)
@@ -580,7 +580,7 @@
             app.schema :as schema
             respo-ui.core :as ui
             respo.core :refer $ defcomp <> span button div a
-            respo.comp.space :refer $ =<
+            respo.comp.space :refer $ space-y
             app.style :as style
             app.browser :as adapter
             app.config :as config
