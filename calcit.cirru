@@ -33,10 +33,10 @@
           :examples $ []
           :schema $ quote $ Ref (Option schema/Store)
         'connect! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn connect! () (reset! *store None)
+          :code $ quote $ defn connect! () (reset! *store None) (render-app!)
             let
                 opened $ fn (event) (simulate-login!) &unit
-                closed $ fn (event) (reset! *store None) (host/console-error! |Lost-connection) &unit
+                closed $ fn (event) (reset! *store None) (render-app!) (host/console-error! |Lost-connection) &unit
               ws-edn.client/ws-connect-typed! (connection-url)
                 ws-edn.client/ClientConfig :retry-base-ms None :retry-max-ms None :retry-jitter None :heartbeat-timeout-ms None :class-mapper $ {}
                 ws-edn.client/ClientCallbacks :on-open (Some opened) :on-close (Some closed) :on-error None :on-data $ Some on-server-data
@@ -60,9 +60,13 @@
               (app.schema/DraftOp local)
                 match local
                   (:login state)
-                    reset! *drafts $ assoc @*drafts :login state
+                    do
+                      reset! *drafts $ assoc @*drafts :login state
+                      render-app!
                   (:chatroom state)
-                    reset! *drafts $ assoc @*drafts :chatroom state
+                    do
+                      reset! *drafts $ assoc @*drafts :chatroom state
+                      render-app!
               (app.schema/Op remote)
                 match remote
                   (:effect/connect) (connect!)
@@ -83,8 +87,6 @@
             println "|Running mode:" $ if config/dev? |dev |release
             render-app!
             connect!
-            add-watch! *store :changes $ fn (store previous) (render-app!)
-            add-watch! *drafts :changes $ fn (states previous) (render-app!)
             on-page-touch $ fn () $ match @*store
               (:none) (connect!)
               (:some store) &unit
@@ -99,7 +101,8 @@
         'on-server-data $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-server-data (data)
             match (schema/apply-server-patch @*store data)
-              (:ok next-store) (reset! *store next-store)
+              (:ok next-store)
+                do (reset! *store next-store) (render-app!)
               (:err error)
                 do
                   host/console-error! $ str |Rejected-server-patch: error
@@ -112,10 +115,7 @@
             if
               or (js-present? client-errors) (js-present? server-errors)
               hud-notify! |error $ str client-errors &newline server-errors
-              do (hud-notify! |inactive nil) (remove-watch! *store :changes) (remove-watch! *drafts :changes) (clear-cache!) (render-app!)
-                add-watch! *store :changes $ fn (store previous) (render-app!)
-                add-watch! *drafts :changes $ fn (states previous) (render-app!)
-                println |Code-updated
+              do (hud-notify! |inactive nil) (clear-cache!) (render-app!) (println |Code-updated)
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -661,6 +661,9 @@
             :effect/persist
           :examples $ []
           :schema $ quote EnumDef
+        'RouteWireVal $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion RouteWireVal Tag String
+          :examples $ []
         'Router $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct Router (:name Tag)
             :title $ Option String
@@ -704,6 +707,20 @@
             :avatar $ Option String
           :examples $ []
           :schema $ quote StructDef
+        'WireOp $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defenum WireOp (:message/send String) (:message/clear) (:session/connect) (:session/disconnect)
+            :session/remove-message $ Map Tag String
+            :user/log-in $ List String
+            :user/sign-up $ List String
+            :user/log-out
+            :router/change $ Map Tag $ JsNullish app.schema/RouteWireVal
+            :states (List EdnValue) EdnValue
+            :effect/connect
+            :reel/reset
+            :reel/merge
+            :effect/persist
+          :examples $ []
+          :schema $ quote EnumDef
         'apply-server-patch $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn apply-server-patch (store data)
             match data
@@ -1431,37 +1448,34 @@
           :doc "|Legacy WebSocket encoding intentionally produces anonymous Cirru EDN enum values."
           :code $ quote $ defn encode-op (op)
             match op
-              (:message/send text) (:: :message/send text)
-              (:message/clear) (:: :message/clear)
-              (:session/connect) (:: :session/connect)
-              (:session/disconnect) (:: :session/disconnect)
+              (:message/send text) (WireOp :message/send text)
+              (:message/clear) (WireOp :message/clear)
+              (:session/connect) (WireOp :session/connect)
+              (:session/disconnect) (WireOp :session/disconnect)
               (:session/remove-message id)
-                :: :session/remove-message $ {} $ :id id
+                WireOp :session/remove-message $ {} $ :id id
               (:user/log-in credentials)
-                :: :user/log-in $ [] (:username credentials) (:password credentials)
+                WireOp :user/log-in $ [] (:username credentials) (:password credentials)
               (:user/sign-up credentials)
-                :: :user/sign-up $ [] (:username credentials) (:password credentials)
-              (:user/log-out) (:: :user/log-out)
+                WireOp :user/sign-up $ [] (:username credentials) (:password credentials)
+              (:user/log-out) (WireOp :user/log-out)
               (:router/change route)
-                match (:title route)
-                  (:none)
-                    :: :router/change $ {}
-                      :name $ :name route
-                      :data nil
-                      :router nil
-                  (:some title)
-                    :: :router/change $ {}
-                      :name $ :name route
-                      :title title
-                      :data nil
-                      :router nil
-              (:states cursor state) (:: :states cursor state)
-              (:effect/connect) (:: :effect/connect)
-              (:reel/reset) (:: :reel/reset)
-              (:reel/merge) (:: :reel/merge)
-              (:effect/persist) (:: :effect/persist)
+                let
+                    base $ assert-type
+                      {} $ :name $ :name route
+                      Map Tag $ JsNullish RouteWireVal
+                    with-nil $ assoc (assoc base :data nil) :router nil
+                  match (:title route)
+                    (:none) (WireOp :router/change with-nil)
+                    (:some title)
+                      WireOp :router/change $ assoc with-nil :title title
+              (:states cursor state) (WireOp :states cursor state)
+              (:effect/connect) (WireOp :effect/connect)
+              (:reel/reset) (WireOp :reel/reset)
+              (:reel/merge) (WireOp :reel/merge)
+              (:effect/persist) (WireOp :effect/persist)
           :examples $ []
-          :schema $ quote $ Fn Op (-> AnyEnum) (:open :reflect)
+          :schema $ quote $ Fn Op (-> WireOp)
         'encode-optional-store-twig $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn encode-optional-store-twig (maybe-store)
             match maybe-store
@@ -1663,6 +1677,8 @@
                 normalized $ cond
                     starts-with? trimmed "|%:: 'Op "
                     str "|[] " $ .slice trimmed 8
+                  (starts-with? trimmed "|%:: 'WireOp ")
+                    str "|[] " $ .slice trimmed 12
                   (starts-with? trimmed "|:: ")
                     str "|[] " $ .slice trimmed 3
                   true |
