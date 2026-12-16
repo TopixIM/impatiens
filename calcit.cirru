@@ -907,23 +907,23 @@
           :tests $ [] $ %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
             :code $ quote $ let
                 typed $ Op :message/send "|hello 🌸"
-              assert= (:: :message/send "|hello 🌸") (encode-op typed)
+              assert= (WireOp :message/send "|hello 🌸") (encode-op typed)
               assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
               assert= (Op :message/clear)
-                parse-op $ format-cirru-edn $ :: :message/clear
+                parse-op $ format-cirru-edn $ WireOp :message/clear
               assert= true $ try
                 do
-                  parse-op $ format-cirru-edn $ :: :user/log-in ([] |Ada)
+                  parse-op $ format-cirru-edn $ WireOp :user/log-in ([] |Ada)
                   , false
                 fn (error) true
               assert=
-                :: :user/log-in $ [] |fixture-user |fixture-pass
+                WireOp :user/log-in $ [] |fixture-user |fixture-pass
                 encode-op $ parse-op $ format-cirru-edn
-                  :: :user/log-in $ [] |fixture-user |fixture-pass
+                  WireOp :user/log-in $ [] |fixture-user |fixture-pass
               assert=
-                :: :user/sign-up $ [] |fixture-user |fixture-pass
+                WireOp :user/sign-up $ [] |fixture-user |fixture-pass
                 encode-op $ parse-op $ format-cirru-edn
-                  :: :user/sign-up $ [] |fixture-user |fixture-pass
+                  WireOp :user/sign-up $ [] |fixture-user |fixture-pass
             :tags $ #{} :migration :unit
         'decode-optional-string $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-optional-string (raw)
