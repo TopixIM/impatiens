@@ -812,13 +812,7 @@
           :tests $ []
             %{} 'TestEntry (:name |legacy-map-with-optional-chat-author)
               :code $ quote $ let
-                  db $ parse-database $ format-cirru-edn
-                    {}
-                      :users $ {} $ |u
-                        {} (:id |u) (:name |Ada) (:password |hash) (:nickname nil) (:avatar nil)
-                      :sessions $ {}
-                      :messages $ {} $ |t
-                        {} (:id |t) (:time 1000) (:text |first) (:user-id nil)
+                  db $ parse-database "|{} (:users $ {} $ |u $ {} (:id |u) (:name |Ada) (:password |hash) (:nickname nil) (:avatar nil)) (:sessions $ {}) (:messages $ {} $ |t $ {} (:id |t) (:time 1000) (:text |first) (:user-id nil))"
                   user $ .unwrap $ get (:users db) |u
                   timedrop-value $ .unwrap $ get (:messages db) |t
                 assert= None $ :avatar user
@@ -1464,11 +1458,10 @@
                     base $ assert-type
                       {} $ :name $ :name route
                       Map Tag $ JsNullish RouteWireVal
-                    with-nil $ assoc (assoc base :data nil) :router nil
                   match (:title route)
-                    (:none) (WireOp :router/change with-nil)
+                    (:none) (WireOp :router/change base)
                     (:some title)
-                      WireOp :router/change $ assoc with-nil :title title
+                      WireOp :router/change $ assoc base :title title
               (:states cursor state) (WireOp :states cursor state)
               (:effect/connect) (WireOp :effect/connect)
               (:reel/reset) (WireOp :reel/reset)
