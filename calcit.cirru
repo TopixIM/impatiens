@@ -812,13 +812,7 @@
           :tests $ []
             %{} 'TestEntry (:name |legacy-map-with-optional-chat-author)
               :code $ quote $ let
-                  db $ parse-database $ format-cirru-edn
-                    {}
-                      :users $ {} $ |u
-                        {} (:id |u) (:name |Ada) (:password |hash) (:nickname nil) (:avatar nil)
-                      :sessions $ {}
-                      :messages $ {} $ |t
-                        {} (:id |t) (:time 1000) (:text |first) (:user-id nil)
+                  db $ parse-database "|{} (:users $ {} $ |u $ {} (:id |u) (:name |Ada) (:password |hash) (:nickname nil) (:avatar nil)) (:sessions $ {}) (:messages $ {} $ |t $ {} (:id |t) (:time 1000) (:text |first) (:user-id nil))"
                   user $ .unwrap $ get (:users db) |u
                   timedrop-value $ .unwrap $ get (:messages db) |t
                 assert= None $ :avatar user
@@ -913,23 +907,23 @@
           :tests $ [] $ %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
             :code $ quote $ let
                 typed $ Op :message/send "|hello 🌸"
-              assert= (:: :message/send "|hello 🌸") (encode-op typed)
+              assert= (WireOp :message/send "|hello 🌸") (encode-op typed)
               assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
               assert= (Op :message/clear)
-                parse-op $ format-cirru-edn $ :: :message/clear
+                parse-op $ format-cirru-edn $ WireOp :message/clear
               assert= true $ try
                 do
-                  parse-op $ format-cirru-edn $ :: :user/log-in ([] |Ada)
+                  parse-op $ format-cirru-edn $ WireOp :user/log-in ([] |Ada)
                   , false
                 fn (error) true
               assert=
-                :: :user/log-in $ [] |fixture-user |fixture-pass
+                WireOp :user/log-in $ [] |fixture-user |fixture-pass
                 encode-op $ parse-op $ format-cirru-edn
-                  :: :user/log-in $ [] |fixture-user |fixture-pass
+                  WireOp :user/log-in $ [] |fixture-user |fixture-pass
               assert=
-                :: :user/sign-up $ [] |fixture-user |fixture-pass
+                WireOp :user/sign-up $ [] |fixture-user |fixture-pass
                 encode-op $ parse-op $ format-cirru-edn
-                  :: :user/sign-up $ [] |fixture-user |fixture-pass
+                  WireOp :user/sign-up $ [] |fixture-user |fixture-pass
             :tags $ #{} :migration :unit
         'decode-optional-string $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-optional-string (raw)
@@ -1464,11 +1458,10 @@
                     base $ assert-type
                       {} $ :name $ :name route
                       Map Tag $ JsNullish RouteWireVal
-                    with-nil $ assoc (assoc base :data nil) :router nil
                   match (:title route)
-                    (:none) (WireOp :router/change with-nil)
+                    (:none) (WireOp :router/change base)
                     (:some title)
-                      WireOp :router/change $ assoc with-nil :title title
+                      WireOp :router/change $ assoc base :title title
               (:states cursor state) (WireOp :states cursor state)
               (:effect/connect) (WireOp :effect/connect)
               (:reel/reset) (WireOp :reel/reset)
