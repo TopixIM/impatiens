@@ -1863,7 +1863,7 @@
           :code $ quote $ defn get-backup-path! ()
             let
                 now $ calcit.std.date/extract-time $ get-time!
-              join-path calcit-dirname |backups
+              join-path $ [] calcit-dirname |backups
                 str $ .unwrap $ get now :month
                 str
                   .unwrap $ get now :day
@@ -1943,15 +1943,15 @@
                   (:connect sid)
                     dispatch! (schema/Op :session/connect) sid
                   (:message sid content)
-                    try
-                      dispatch! (parse-op content) sid
-                      fn (error) (eprintln |Rejected-client-operation sid error) &unit
+                    match (schema/try-parse-op content)
+                      (:ok op) (dispatch! op sid)
+                      (:err error) (eprintln |Rejected-client-operation sid error)
                   (:disconnect sid)
                     do (swap! *client-caches dissoc sid)
                       dispatch! (schema/Op :session/disconnect) sid
                   (:blob sid payload) (eprintln |Unsupported-binary-message sid)
                 , &unit
-              .unwrap-or (get-env |IMPATIENS_BIND_ADDRESS) |0.0.0.0
+              Some $ .unwrap-or (get-env |IMPATIENS_BIND_ADDRESS) |0.0.0.0
           :examples $ []
           :schema $ quote $ Fn Number (-> FfiTask) (:features :io :state)
         'storage-file $ %{} 'CodeEntry (:doc |)
