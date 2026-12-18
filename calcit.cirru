@@ -818,10 +818,11 @@
                 assert= 1000 $ :time timedrop-value
                 assert= |first $ :text timedrop-value
               :tags $ #{} :migration :unit
-            %{} 'TestEntry (:expect-trap "|Invalid field :time") (:name |reject-malformed-message-time)
-              :code $ quote $ parse-database
-                format-cirru-edn $ {} $ :messages
-                  {} $ |t $ {} (:id |t) (:time |bad) (:text |first)
+            %{} 'TestEntry (:name |reject-malformed-message-time)
+              :code $ quote $ assert= true
+                .err? $ try-parse-database $ format-cirru-edn
+                  {} $ :messages $ {}
+                    |t $ {} (:id |t) (:time |bad) (:text |first)
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:name |nominal-archive-roundtrip-keeps-optional-author)
               :code $ quote $ let
@@ -836,10 +837,8 @@
                   :user-id $ .unwrap $ get (:messages recovered) |m
                 assert= None $ :user-id $ .unwrap
                   get (:messages recovered) |g
-              :tags $ #{} :migration :unit
-            %{} 'TestEntry (:expect-trap "|Unknown database field :unknown") (:name |nominal-archive-roundtrip-rejects-unknown-field)
-              :code $ quote $ parse-database
-                format-cirru-edn $ {} $ :unknown |must-not-silently-drop
+                assert= true $ .err? $ try-parse-database
+                  format-cirru-edn $ {} $ :unknown |must-not-silently-drop
               :tags $ #{} :migration :unit
         'decode-edn-credentials $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-edn-credentials (v)
@@ -895,27 +894,24 @@
               raise "|Expected operation enum"
           :examples $ []
           :schema $ quote $ Fn Input (-> Op) (:generics Input) (:open :decode)
-          :tests $ []
-            %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
-              :code $ quote $ let
-                  typed $ Op :message/send "|hello 🌸"
-                assert= (WireOp :message/send "|hello 🌸") (encode-op typed)
-                assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
-                assert= (Op :message/clear)
-                  parse-op $ format-cirru-edn $ WireOp :message/clear
-                assert=
-                  WireOp :user/log-in $ [] |fixture-user |fixture-pass
-                  encode-op $ parse-op $ format-cirru-edn
-                    WireOp :user/log-in $ [] |fixture-user |fixture-pass
-                assert=
-                  WireOp :user/sign-up $ [] |fixture-user |fixture-pass
-                  encode-op $ parse-op $ format-cirru-edn
-                    WireOp :user/sign-up $ [] |fixture-user |fixture-pass
-              :tags $ #{} :migration :unit
-            %{} 'TestEntry (:expect-trap "|Expected 2-element credentials list") (:name |checked-chat-operation-short-credentials-traps)
-              :code $ quote $ parse-op
+          :tests $ [] $ %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
+            :code $ quote $ let
+                typed $ Op :message/send "|hello 🌸"
+              assert= (WireOp :message/send "|hello 🌸") (encode-op typed)
+              assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
+              assert= (Op :message/clear)
+                parse-op $ format-cirru-edn $ WireOp :message/clear
+              assert= true $ .err? $ try-parse-op
                 format-cirru-edn $ WireOp :user/log-in $ [] |Ada
-              :tags $ #{} :migration :unit
+              assert=
+                WireOp :user/log-in $ [] |fixture-user |fixture-pass
+                encode-op $ parse-op $ format-cirru-edn
+                  WireOp :user/log-in $ [] |fixture-user |fixture-pass
+              assert=
+                WireOp :user/sign-up $ [] |fixture-user |fixture-pass
+                encode-op $ parse-op $ format-cirru-edn
+                  WireOp :user/sign-up $ [] |fixture-user |fixture-pass
+            :tags $ #{} :migration :unit
         'decode-optional-string $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-optional-string (raw)
             if (nil? raw) None $ if (enum? raw)
@@ -1617,18 +1613,9 @@
           :schema $ quote $ Fn Input (-> Session) (:generics Input) (:open :decode)
         'parse-database $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn parse-database (content)
-            match (try-parse-cirru-edn-as content Db)
+            match (try-parse-database content)
               (:ok db) db
-              (:err nominal-err)
-                match (edn:parse content)
-                  (:err _) (raise nominal-err)
-                  (:ok edn-val)
-                    match (edn-diff/edn->twig-val edn-val)
-                      (:err detail) (raise detail)
-                      (:ok twig-val)
-                        match (decode-twig-database twig-val)
-                          (:ok db) db
-                          (:err detail) (raise detail)
+              (:err detail) (raise detail)
           :examples $ []
           :schema $ quote $ Fn String (-> Db)
         'parse-op $ %{} 'CodeEntry (:doc |)
@@ -1648,6 +1635,20 @@
             Session :id 0 :user-id None :nickname None :router router :messages $ {}
           :examples $ []
           :schema $ quote Session
+        'try-parse-database $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn try-parse-database (content)
+            match (try-parse-cirru-edn-as content Db)
+              (:ok db) (Result :ok db)
+              (:err nominal-err)
+                match (edn:parse content)
+                  (:err _) (Result :err nominal-err)
+                  (:ok edn-val)
+                    match (edn-diff/edn->twig-val edn-val)
+                      (:err detail) (Result :err detail)
+                      (:ok twig-val) (decode-twig-database twig-val)
+          :examples $ []
+          :schema $ quote $ Fn String
+            -> $ Result Db String
         'try-parse-op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn try-parse-op (raw)
             let
