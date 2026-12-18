@@ -177,7 +177,7 @@
                   :font-size 12
                 :inner-text "|阅后即焚"
                 :on-click $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn app.schema/ClientOp $ -> Unit
                     -> Unit
                   d! $ app.schema/Op :message/clear
@@ -210,12 +210,12 @@
                     :placeholder |Message
                     :value $ :draft state
                     :on-input $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/ClientOp $ -> Unit
                         -> Unit
                       d! $ app.schema/DraftOp :chatroom $ assoc state :draft (adapter/event-value e)
                     :on-keydown $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/ClientOp $ -> Unit
                         -> Unit
                       if
@@ -228,7 +228,7 @@
                   button
                     {} (:style style/button)
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn app.schema/ClientOp $ -> Unit
                           -> Unit
                         d! $ app.schema/Op :message/send $ :draft state
@@ -364,21 +364,21 @@
               space-x 8
               span $ {} (:inner-text |Reset) (:class-name css-click)
                 :on-click $ fn (_event d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn app.schema/ClientOp $ -> Unit
                     -> Unit
                   d! $ app.schema/Op :reel/reset
               space-x 8
               span $ {} (:inner-text |Merge) (:class-name css-click)
                 :on-click $ fn (_event d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn app.schema/ClientOp $ -> Unit
                     -> Unit
                   d! $ app.schema/Op :reel/merge
               space-x 8
               span $ {} (:inner-text |Persist) (:class-name css-click)
                 :on-click $ fn (_event d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn app.schema/ClientOp $ -> Unit
                     -> Unit
                   d! $ app.schema/Op :effect/persist
@@ -392,7 +392,7 @@
                 {}
                   :style $ {} $ :cursor :pointer
                   :on-click $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn app.schema/ClientOp $ -> Unit
                       -> Unit
                     d! $ app.schema/Op :effect/connect
@@ -501,7 +501,7 @@
                     :value $ :username state
                     :style ui/input
                     :on-input $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/ClientOp $ -> Unit
                         -> Unit
                       d! $ app.schema/DraftOp :login $ assoc state :username (adapter/event-value e)
@@ -520,7 +520,7 @@
         'on-submit $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-submit (username password signup?)
             fn (event dispatch!)
-              hint-fn $ Fn respo.schema/RespoEvent
+              fn-type $ Fn respo.schema/RespoEvent
                 Fn app.schema/ClientOp $ -> Unit
                 -> Unit
               let
@@ -1500,7 +1500,7 @@
                     map-entries $ :users payload
                     assert-type ([]) (List edn-diff/TwigEntry)
                     fn (acc entry)
-                      hint-fn $ Fn (List edn-diff/TwigEntry) (MapEntry String UserView)
+                      fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String UserView)
                         -> $ List edn-diff/TwigEntry
                       conj acc $ edn-diff/twig-entry-str (:key entry)
                         encode-user-view-twig $ :value entry
@@ -1508,7 +1508,7 @@
                     map-entries $ :messages payload
                     assert-type ([]) (List edn-diff/TwigEntry)
                     fn (acc entry)
-                      hint-fn $ Fn (List edn-diff/TwigEntry) (MapEntry String ChatMessage)
+                      fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String ChatMessage)
                         -> $ List edn-diff/TwigEntry
                       conj acc $ edn-diff/twig-entry-str (:key entry)
                         encode-chat-message-twig $ :value entry
@@ -1525,7 +1525,7 @@
                 map-entries $ :messages s
                 assert-type ([]) (List edn-diff/TwigEntry)
                 fn (acc entry)
-                  hint-fn $ Fn (List edn-diff/TwigEntry) (MapEntry String Message)
+                  fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String Message)
                     -> $ List edn-diff/TwigEntry
                   let
                       msg $ :value entry
@@ -1891,7 +1891,7 @@
         'on-exit! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-exit! ()
             .foldl @*tasks &unit $ fn (acc task)
-              hint-fn $ Fn Unit FfiTask $ -> Unit
+              fn-type $ Fn Unit FfiTask $ -> Unit
               .cancel! task
             reset! *tasks $ []
             persist-db!
