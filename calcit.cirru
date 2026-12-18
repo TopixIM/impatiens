@@ -520,9 +520,6 @@
         'on-submit $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-submit (username password signup?)
             fn (event dispatch!)
-              fn-type $ Fn respo.schema/RespoEvent
-                Fn app.schema/ClientOp $ -> Unit
-                -> Unit
               let
                   credentials $ app.schema/Credentials :username username :password password
                 dispatch! $ if signup? (app.schema/Op :user/sign-up credentials) (app.schema/Op :user/log-in credentials)
@@ -823,13 +820,9 @@
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:name |reject-malformed-message-time)
               :code $ quote $ assert= true
-                try
-                  do
-                    parse-database $ format-cirru-edn $ {}
-                      :messages $ {} $ |t
-                        {} (:id |t) (:time |bad) (:text |first)
-                    , false
-                  fn (error) true
+                .err? $ try-parse-database $ format-cirru-edn
+                  {} $ :messages $ {}
+                    |t $ {} (:id |t) (:time |bad) (:text |first)
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:name |nominal-archive-roundtrip-keeps-optional-author)
               :code $ quote $ let
@@ -844,11 +837,8 @@
                   :user-id $ .unwrap $ get (:messages recovered) |m
                 assert= None $ :user-id $ .unwrap
                   get (:messages recovered) |g
-                assert= true $ try
-                  do
-                    parse-database $ format-cirru-edn $ {} (:unknown |must-not-silently-drop)
-                    , false
-                  fn (error) true
+                assert= true $ .err? $ try-parse-database
+                  format-cirru-edn $ {} $ :unknown |must-not-silently-drop
               :tags $ #{} :migration :unit
         'decode-edn-credentials $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-edn-credentials (v)
@@ -911,11 +901,8 @@
               assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
               assert= (Op :message/clear)
                 parse-op $ format-cirru-edn $ WireOp :message/clear
-              assert= true $ try
-                do
-                  parse-op $ format-cirru-edn $ WireOp :user/log-in ([] |Ada)
-                  , false
-                fn (error) true
+              assert= true $ .err? $ try-parse-op
+                format-cirru-edn $ WireOp :user/log-in $ [] |Ada
               assert=
                 WireOp :user/log-in $ [] |fixture-user |fixture-pass
                 encode-op $ parse-op $ format-cirru-edn
@@ -1500,16 +1487,12 @@
                     map-entries $ :users payload
                     assert-type ([]) (List edn-diff/TwigEntry)
                     fn (acc entry)
-                      fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String UserView)
-                        -> $ List edn-diff/TwigEntry
                       conj acc $ edn-diff/twig-entry-str (:key entry)
                         encode-user-view-twig $ :value entry
                   edn-diff/twig-entry-tag |messages $ edn-diff/TwigVal :map $ .foldl
                     map-entries $ :messages payload
                     assert-type ([]) (List edn-diff/TwigEntry)
                     fn (acc entry)
-                      fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String ChatMessage)
-                        -> $ List edn-diff/TwigEntry
                       conj acc $ edn-diff/twig-entry-str (:key entry)
                         encode-chat-message-twig $ :value entry
           :examples $ []
@@ -1525,8 +1508,6 @@
                 map-entries $ :messages s
                 assert-type ([]) (List edn-diff/TwigEntry)
                 fn (acc entry)
-                  fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String Message)
-                    -> $ List edn-diff/TwigEntry
                   let
                       msg $ :value entry
                     conj acc $ edn-diff/twig-entry-str (:key entry)
@@ -1632,18 +1613,9 @@
           :schema $ quote $ Fn Input (-> Session) (:generics Input) (:open :decode)
         'parse-database $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn parse-database (content)
-            match (try-parse-cirru-edn-as content Db)
+            match (try-parse-database content)
               (:ok db) db
-              (:err nominal-err)
-                match (edn:parse content)
-                  (:err _) (raise nominal-err)
-                  (:ok edn-val)
-                    match (edn-diff/edn->twig-val edn-val)
-                      (:err detail) (raise detail)
-                      (:ok twig-val)
-                        match (decode-twig-database twig-val)
-                          (:ok db) db
-                          (:err detail) (raise detail)
+              (:err detail) (raise detail)
           :examples $ []
           :schema $ quote $ Fn String (-> Db)
         'parse-op $ %{} 'CodeEntry (:doc |)
@@ -1663,6 +1635,20 @@
             Session :id 0 :user-id None :nickname None :router router :messages $ {}
           :examples $ []
           :schema $ quote Session
+        'try-parse-database $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn try-parse-database (content)
+            match (try-parse-cirru-edn-as content Db)
+              (:ok db) (Result :ok db)
+              (:err nominal-err)
+                match (edn:parse content)
+                  (:err _) (Result :err nominal-err)
+                  (:ok edn-val)
+                    match (edn-diff/edn->twig-val edn-val)
+                      (:err detail) (Result :err detail)
+                      (:ok twig-val) (decode-twig-database twig-val)
+          :examples $ []
+          :schema $ quote $ Fn String
+            -> $ Result Db String
         'try-parse-op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn try-parse-op (raw)
             let
@@ -1890,9 +1876,7 @@
           :schema $ quote $ Fn (-> Unit) (:features :io :state)
         'on-exit! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-exit! ()
-            .foldl @*tasks &unit $ fn (acc task)
-              fn-type $ Fn Unit FfiTask $ -> Unit
-              .cancel! task
+            .foldl @*tasks &unit $ fn (acc task) (.cancel! task)
             reset! *tasks $ []
             persist-db!
             quit! 0
