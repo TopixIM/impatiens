@@ -520,9 +520,6 @@
         'on-submit $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-submit (username password signup?)
             fn (event dispatch!)
-              fn-type $ Fn respo.schema/RespoEvent
-                Fn app.schema/ClientOp $ -> Unit
-                -> Unit
               let
                   credentials $ app.schema/Credentials :username username :password password
                 dispatch! $ if signup? (app.schema/Op :user/sign-up credentials) (app.schema/Op :user/log-in credentials)
@@ -821,15 +818,10 @@
                 assert= 1000 $ :time timedrop-value
                 assert= |first $ :text timedrop-value
               :tags $ #{} :migration :unit
-            %{} 'TestEntry (:name |reject-malformed-message-time)
-              :code $ quote $ assert= true
-                try
-                  do
-                    parse-database $ format-cirru-edn $ {}
-                      :messages $ {} $ |t
-                        {} (:id |t) (:time |bad) (:text |first)
-                    , false
-                  fn (error) true
+            %{} 'TestEntry (:expect-trap "|Invalid field :time") (:name |reject-malformed-message-time)
+              :code $ quote $ parse-database
+                format-cirru-edn $ {} $ :messages
+                  {} $ |t $ {} (:id |t) (:time |bad) (:text |first)
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:name |nominal-archive-roundtrip-keeps-optional-author)
               :code $ quote $ let
@@ -844,11 +836,10 @@
                   :user-id $ .unwrap $ get (:messages recovered) |m
                 assert= None $ :user-id $ .unwrap
                   get (:messages recovered) |g
-                assert= true $ try
-                  do
-                    parse-database $ format-cirru-edn $ {} (:unknown |must-not-silently-drop)
-                    , false
-                  fn (error) true
+              :tags $ #{} :migration :unit
+            %{} 'TestEntry (:expect-trap "|Unknown database field :unknown") (:name |nominal-archive-roundtrip-rejects-unknown-field)
+              :code $ quote $ parse-database
+                format-cirru-edn $ {} $ :unknown |must-not-silently-drop
               :tags $ #{} :migration :unit
         'decode-edn-credentials $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-edn-credentials (v)
@@ -904,27 +895,27 @@
               raise "|Expected operation enum"
           :examples $ []
           :schema $ quote $ Fn Input (-> Op) (:generics Input) (:open :decode)
-          :tests $ [] $ %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
-            :code $ quote $ let
-                typed $ Op :message/send "|hello 🌸"
-              assert= (WireOp :message/send "|hello 🌸") (encode-op typed)
-              assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
-              assert= (Op :message/clear)
-                parse-op $ format-cirru-edn $ WireOp :message/clear
-              assert= true $ try
-                do
-                  parse-op $ format-cirru-edn $ WireOp :user/log-in ([] |Ada)
-                  , false
-                fn (error) true
-              assert=
-                WireOp :user/log-in $ [] |fixture-user |fixture-pass
-                encode-op $ parse-op $ format-cirru-edn
+          :tests $ []
+            %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
+              :code $ quote $ let
+                  typed $ Op :message/send "|hello 🌸"
+                assert= (WireOp :message/send "|hello 🌸") (encode-op typed)
+                assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
+                assert= (Op :message/clear)
+                  parse-op $ format-cirru-edn $ WireOp :message/clear
+                assert=
                   WireOp :user/log-in $ [] |fixture-user |fixture-pass
-              assert=
-                WireOp :user/sign-up $ [] |fixture-user |fixture-pass
-                encode-op $ parse-op $ format-cirru-edn
+                  encode-op $ parse-op $ format-cirru-edn
+                    WireOp :user/log-in $ [] |fixture-user |fixture-pass
+                assert=
                   WireOp :user/sign-up $ [] |fixture-user |fixture-pass
-            :tags $ #{} :migration :unit
+                  encode-op $ parse-op $ format-cirru-edn
+                    WireOp :user/sign-up $ [] |fixture-user |fixture-pass
+              :tags $ #{} :migration :unit
+            %{} 'TestEntry (:expect-trap "|Expected 2-element credentials list") (:name |checked-chat-operation-short-credentials-traps)
+              :code $ quote $ parse-op
+                format-cirru-edn $ WireOp :user/log-in $ [] |Ada
+              :tags $ #{} :migration :unit
         'decode-optional-string $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-optional-string (raw)
             if (nil? raw) None $ if (enum? raw)
@@ -1500,16 +1491,12 @@
                     map-entries $ :users payload
                     assert-type ([]) (List edn-diff/TwigEntry)
                     fn (acc entry)
-                      fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String UserView)
-                        -> $ List edn-diff/TwigEntry
                       conj acc $ edn-diff/twig-entry-str (:key entry)
                         encode-user-view-twig $ :value entry
                   edn-diff/twig-entry-tag |messages $ edn-diff/TwigVal :map $ .foldl
                     map-entries $ :messages payload
                     assert-type ([]) (List edn-diff/TwigEntry)
                     fn (acc entry)
-                      fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String ChatMessage)
-                        -> $ List edn-diff/TwigEntry
                       conj acc $ edn-diff/twig-entry-str (:key entry)
                         encode-chat-message-twig $ :value entry
           :examples $ []
@@ -1525,8 +1512,6 @@
                 map-entries $ :messages s
                 assert-type ([]) (List edn-diff/TwigEntry)
                 fn (acc entry)
-                  fn-type $ Fn (List edn-diff/TwigEntry) (MapEntry String Message)
-                    -> $ List edn-diff/TwigEntry
                   let
                       msg $ :value entry
                     conj acc $ edn-diff/twig-entry-str (:key entry)
@@ -1890,9 +1875,7 @@
           :schema $ quote $ Fn (-> Unit) (:features :io :state)
         'on-exit! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-exit! ()
-            .foldl @*tasks &unit $ fn (acc task)
-              fn-type $ Fn Unit FfiTask $ -> Unit
-              .cancel! task
+            .foldl @*tasks &unit $ fn (acc task) (.cancel! task)
             reset! *tasks $ []
             persist-db!
             quit! 0
