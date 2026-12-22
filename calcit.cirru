@@ -661,6 +661,7 @@
         'RouteWireVal $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion RouteWireVal Tag String
           :examples $ []
+          :schema $ quote UnionDef
         'Router $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct Router (:name Tag)
             :title $ Option String
