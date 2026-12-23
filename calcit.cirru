@@ -101,7 +101,11 @@
             if
               or (js-present? client-errors) (js-present? server-errors)
               hud-notify! |error $ str client-errors &newline server-errors
-              do (hud-notify! |inactive nil) (clear-cache!) (render-app!) (println |Code-updated)
+              do
+                hud-notify! |inactive $ assert-type nil $ JsNullish String
+                clear-cache!
+                render-app!
+                println |Code-updated
             , &unit
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'render-app! $ %{} 'CodeEntry
@@ -678,206 +682,6 @@
               _ $ Result :err |Invalid-envelope:expected-list
           :schema $ quote $ Fn (Option Store) EdnValue
             -> $ Result (Option Store) String
-        'data-map $ %{} 'CodeEntry
-          :code $ quote $ defn data-map (raw)
-            match (try-struct->map raw)
-              (:some fields) fields
-              (:none)
-                decode-map-as raw $ Map Tag Dynamic
-          :schema $ quote $ Fn Input
-            -> $ Map Tag Dynamic
-            :generics Input
-            :open :decode
-        'database $ %{} 'CodeEntry
-          :code $ quote $ def database
-            Db :sessions ({}) :users ({}) :messages $ {}
-          :schema $ quote Db
-        'decode-chat-messages $ %{} 'CodeEntry
-          :code $ quote $ defn decode-chat-messages (raw)
-            filter-map-kv
-              decode-map-as raw $ Map String Dynamic
-              fn (id message)
-                MapEntryDecision :keep id $ normalize-message message
-          :schema $ quote $ Fn Input
-            -> $ Map String ChatMessage
-            :generics Input
-            :open :decode
-        'decode-credentials $ %{} 'CodeEntry
-          :code $ quote $ defn decode-credentials (raw)
-            let
-                credentials $ decode-map-as raw $ Tuple String String
-              let[] (username password) credentials $ Credentials :username username :password password
-          :schema $ quote $ Fn Input (-> Credentials) (:generics Input)
-        'decode-database $ %{} 'CodeEntry
-          :code $ quote $ defn decode-database (raw)
-            let
-                data $ merge
-                  {}
-                    :sessions $ {}
-                    :users $ {}
-                    :messages $ {}
-                  data-map raw
-                sessions $ decode-map-as
-                  .unwrap $ get data :sessions
-                  Map Number Dynamic
-                users $ decode-map-as
-                  .unwrap $ get data :users
-                  Map String Dynamic
-                normalized $ -> data
-                  assoc :sessions $ filter-map-kv sessions $ fn (id value)
-                    MapEntryDecision :keep id $ normalize-session value
-                  assoc :users $ filter-map-kv users $ fn (id value)
-                    MapEntryDecision :keep id $ decode-user value
-                  assoc :messages $ decode-chat-messages $ .unwrap (get data :messages)
-              decode-map-as normalized 'app.schema/Db
-          :schema $ quote $ Fn Input (-> Db) (:generics Input) (:open :decode)
-          :tests $ []
-            %{} 'TestEntry (:name |legacy-map-with-optional-chat-author)
-              :code $ quote $ let
-                  db $ parse-database "|{} (:users $ {} $ |u $ {} (:id |u) (:name |Ada) (:password |hash) (:nickname nil) (:avatar nil)) (:sessions $ {}) (:messages $ {} $ |t $ {} (:id |t) (:time 1000) (:text |first) (:user-id nil))"
-                  user $ .unwrap $ get (:users db) |u
-                  timedrop-value $ .unwrap $ get (:messages db) |t
-                assert= None $ :avatar user
-                assert= None $ :nickname user
-                assert= |Ada $ :name user
-                assert= 1000 $ :time timedrop-value
-                assert= |first $ :text timedrop-value
-              :tags $ #{} :migration :unit
-            %{} 'TestEntry (:name |reject-malformed-message-time)
-              :code $ quote $ assert= true
-                .err? $ try-parse-database $ format-cirru-edn
-                  {} $ :messages $ {}
-                    |t $ {} (:id |t) (:time |bad) (:text |first)
-              :tags $ #{} :migration :unit
-            %{} 'TestEntry (:name |nominal-archive-roundtrip-keeps-optional-author)
-              :code $ quote $ let
-                  original $ Db :sessions ({}) :users
-                    {} $ |u $ User :id |u :name |Ada :nickname None :avatar None :password |hash
-                    , :messages $ {}
-                      |m $ ChatMessage :id |m :text "|hello 🌸" :time 1000 :user-id $ Some |u
-                      |g $ ChatMessage :id |g :text |guest :time 1001 :user-id None
-                  recovered $ parse-database $ format-cirru-edn original
-                assert= original recovered
-                assert= (Some |u)
-                  :user-id $ .unwrap $ get (:messages recovered) |m
-                assert= None $ :user-id $ .unwrap
-                  get (:messages recovered) |g
-                assert= true $ .err? $ try-parse-database
-                  format-cirru-edn $ {} $ :unknown |must-not-silently-drop
-              :tags $ #{} :migration :unit
-        'decode-edn-credentials $ %{} 'CodeEntry
-          :code $ quote $ defn decode-edn-credentials (v)
-            match v
-              (:list items)
-                if
-                  = 2 $ .len items
-                  match
-                    .unwrap $ .get items 0
-                    (:string username)
-                      match
-                        .unwrap $ .get items 1
-                        (:string password)
-                          Result :ok $ Credentials :username username :password password
-                        _ $ Result :err "|Expected string password"
-                    _ $ Result :err "|Expected string username"
-                  Result :err "|Expected 2-element credentials list"
-              _ $ Result :err "|Expected credentials list"
-          :schema $ quote $ Fn EdnValue
-            -> $ Result Credentials String
-        'decode-op $ %{} 'CodeEntry
-          :code $ quote $ defn decode-op (raw)
-            if (enum? raw)
-              match raw
-                (:message/send text)
-                  Op :message/send $ decode-map-as text 'String
-                (:message/clear) (Op :message/clear)
-                (:session/connect) (Op :session/connect)
-                (:session/disconnect) (Op :session/disconnect)
-                (:session/remove-message payload)
-                  Op :session/remove-message $ if (string? payload) payload $ decode-map-as
-                    .unwrap $ get
-                      decode-map-as payload $ Map Tag Dynamic
-                      , :id
-                    , 'String
-                (:user/log-in credentials)
-                  Op :user/log-in $ decode-credentials credentials
-                (:user/sign-up credentials)
-                  Op :user/sign-up $ decode-credentials credentials
-                (:user/log-out) (Op :user/log-out)
-                (:router/change route)
-                  Op :router/change $ decode-router route
-                (:states cursor state)
-                  Op :states
-                    decode-map-as cursor $ List EdnValue
-                    decode-map-as state EdnValue
-                (:effect/connect) (Op :effect/connect)
-                (:reel/reset) (Op :reel/reset)
-                (:reel/merge) (Op :reel/merge)
-                (:effect/persist) (Op :effect/persist)
-                _ $ raise "|Unsupported operation"
-              raise "|Expected operation enum"
-          :schema $ quote $ Fn Input (-> Op) (:generics Input) (:open :decode)
-          :tests $ [] $ %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
-            :code $ quote $ let
-                typed $ Op :message/send "|hello 🌸"
-              assert= (WireOp :message/send "|hello 🌸") (encode-op typed)
-              assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
-              assert= (Op :message/clear)
-                parse-op $ format-cirru-edn $ WireOp :message/clear
-              assert= true $ .err? $ try-parse-op
-                format-cirru-edn $ WireOp :user/log-in $ [] |Ada
-              assert=
-                WireOp :user/log-in $ [] |fixture-user |fixture-pass
-                encode-op $ parse-op $ format-cirru-edn
-                  WireOp :user/log-in $ [] |fixture-user |fixture-pass
-              assert=
-                WireOp :user/sign-up $ [] |fixture-user |fixture-pass
-                encode-op $ parse-op $ format-cirru-edn
-                  WireOp :user/sign-up $ [] |fixture-user |fixture-pass
-            :tags $ #{} :migration :unit
-        'decode-optional-string $ %{} 'CodeEntry
-          :code $ quote $ defn decode-optional-string (raw)
-            if (nil? raw) None $ if (enum? raw)
-              match raw
-                (:none) None
-                (:some value)
-                  Some $ decode-map-as value 'String
-                _ $ raise |Invalid-optional-string
-              Some $ decode-map-as raw 'String
-          :schema $ quote $ Fn Input
-            -> $ Option String
-            :generics Input
-            :open :decode
-        'decode-router $ %{} 'CodeEntry
-          :code $ quote $ defn decode-router (raw)
-            let
-                data $ merge
-                  {} (:name :chatroom)
-                    :data $ EdnValue :nil
-                    :router None
-                  data-map raw
-                with-data $ match (get data :data)
-                  (:some value)
-                    if (nil? value)
-                      assoc data :data $ EdnValue :nil
-                      , data
-                  (:none) data
-                with-router $ match (get with-data :router)
-                  (:some value)
-                    if (nil? value) (assoc with-data :router None) with-data
-                  (:none) with-data
-              decode-map-as (without-legacy-nil with-router :title) 'app.schema/Router
-          :schema $ quote $ Fn Input (-> Router) (:generics Input) (:open :decode)
-        'decode-store $ %{} 'CodeEntry
-          :code $ quote $ defn decode-store (raw)
-            let
-                data $ data-map raw
-                normalized $ -> data
-                  assoc :session $ normalize-session $ .unwrap (get data :session)
-                  assoc :user $ normalize-optional-user $ .unwrap (get data :user)
-                  assoc :router $ normalize-optional-router-view $ .unwrap (get data :router)
-              decode-map-as normalized 'app.schema/Store
-          :schema $ quote $ Fn Input (-> Store) (:generics Input) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |serialized-nominal-patch-keeps-chat-store)
             :code $ quote $ let
                 guest $ assoc session :id 7
@@ -910,6 +714,98 @@
                   (:err detail) (raise detail)
               assert= before applied-before
               assert= after recovered
+            :tags $ #{} :migration :unit
+        'database $ %{} 'CodeEntry
+          :code $ quote $ def database
+            Db :sessions ({}) :users ({}) :messages $ {}
+          :schema $ quote Db
+        'decode-credentials $ %{} 'CodeEntry
+          :code $ quote $ defn decode-credentials (raw)
+            let
+                credentials $ decode-map-as raw $ Tuple String String
+              let[] (username password) credentials $ Credentials :username username :password password
+          :schema $ quote $ Fn Input (-> Credentials) (:generics Input)
+        'decode-edn-credentials $ %{} 'CodeEntry
+          :code $ quote $ defn decode-edn-credentials (v)
+            match v
+              (:list items)
+                if
+                  = 2 $ .len items
+                  match
+                    .unwrap $ .get items 0
+                    (:string username)
+                      match
+                        .unwrap $ .get items 1
+                        (:string password)
+                          Result :ok $ Credentials :username username :password password
+                        _ $ Result :err "|Expected string password"
+                    _ $ Result :err "|Expected string username"
+                  Result :err "|Expected 2-element credentials list"
+              _ $ Result :err "|Expected credentials list"
+          :schema $ quote $ Fn EdnValue
+            -> $ Result Credentials String
+        'decode-op $ %{} 'CodeEntry
+          :code $ quote $ defn decode-op (raw)
+            match raw
+              (:message/send text)
+                Op :message/send $ decode-map-as text 'String
+              (:message/clear) (Op :message/clear)
+              (:session/connect) (Op :session/connect)
+              (:session/disconnect) (Op :session/disconnect)
+              (:session/remove-message payload)
+                Op :session/remove-message $ match (try-decode-map-as payload 'String)
+                  (:ok id) id
+                  (:err _)
+                    match
+                      try-decode-map-as payload $ Map Tag EdnValue
+                      (:ok m)
+                        match (get m :id)
+                          (:some v)
+                            match v
+                              (:string id) id
+                              _ $ raise "|Expected string :id"
+                          (:none) (raise "|Missing :id")
+                      (:err detail) (raise detail)
+              (:user/log-in credentials)
+                Op :user/log-in $ decode-credentials credentials
+              (:user/sign-up credentials)
+                Op :user/sign-up $ decode-credentials credentials
+              (:user/log-out) (Op :user/log-out)
+              (:router/change route)
+                Op :router/change $ match (try-decode-map-as route 'app.schema/Router)
+                  (:ok r) r
+                  (:err _)
+                    match
+                      decode-twig-router $ edn-diff/edn-value->twig-val $ decode-map-as route EdnValue
+                      (:ok r) r
+                      (:err detail) (raise detail)
+              (:states cursor state)
+                Op :states
+                  decode-map-as cursor $ List EdnValue
+                  decode-map-as state EdnValue
+              (:effect/connect) (Op :effect/connect)
+              (:reel/reset) (Op :reel/reset)
+              (:reel/merge) (Op :reel/merge)
+              (:effect/persist) (Op :effect/persist)
+              _ $ raise "|Unsupported operation"
+          :schema $ quote $ Fn Input (-> Op) (:generics Input) (:open :decode)
+          :tests $ [] $ %{} 'TestEntry (:name |checked-chat-operation-roundtrip)
+            :code $ quote $ let
+                typed $ Op :message/send "|hello 🌸"
+              assert= (WireOp :message/send "|hello 🌸") (encode-op typed)
+              assert= typed $ parse-op $ format-cirru-edn (encode-op typed)
+              assert= (Op :message/clear)
+                parse-op $ format-cirru-edn $ WireOp :message/clear
+              assert= true $ .err? $ try-parse-op
+                format-cirru-edn $ WireOp :user/log-in $ [] |Ada
+              assert=
+                WireOp :user/log-in $ [] |fixture-user |fixture-pass
+                encode-op $ parse-op $ format-cirru-edn
+                  WireOp :user/log-in $ [] |fixture-user |fixture-pass
+              assert=
+                WireOp :user/sign-up $ [] |fixture-user |fixture-pass
+                encode-op $ parse-op $ format-cirru-edn
+                  WireOp :user/sign-up $ [] |fixture-user |fixture-pass
             :tags $ #{} :migration :unit
         'decode-twig-bool $ %{} 'CodeEntry
           :code $ quote $ defn decode-twig-bool (v)
@@ -1304,18 +1200,6 @@
               _ $ Result :err |Expected-user-view-map
           :schema $ quote $ Fn edn-diff/TwigVal
             -> $ Result UserView String
-        'decode-user $ %{} 'CodeEntry
-          :code $ quote $ defn decode-user (raw)
-            decode-map-as
-              -> (data-map raw) (without-legacy-nil :nickname) (without-legacy-nil :avatar)
-              , User
-          :schema $ quote $ Fn Input (-> User) (:generics Input) (:open :decode)
-        'decode-user-view $ %{} 'CodeEntry
-          :code $ quote $ defn decode-user-view (raw)
-            decode-map-as
-              -> (data-map raw) (without-legacy-nil :nickname) (without-legacy-nil :avatar)
-              , UserView
-          :schema $ quote $ Fn Input (-> UserView) (:generics Input) (:open :decode)
         'encode-chat-message-twig $ %{} 'CodeEntry
           :code $ quote $ defn encode-chat-message-twig (m)
             edn-diff/TwigVal :map $ []
@@ -1432,78 +1316,46 @@
               edn-diff/twig-entry-tag |nickname $ edn-diff/twig-opt-str $ :nickname u
               edn-diff/twig-entry-tag |avatar $ edn-diff/twig-opt-str $ :avatar u
           :schema $ quote $ Fn UserView (-> edn-diff/TwigVal)
-        'normalize-message $ %{} 'CodeEntry
-          :code $ quote $ defn normalize-message (raw)
-            decode-map-as
-              without-legacy-nil (data-map raw) :user-id
-              , ChatMessage
-          :schema $ quote $ Fn Input (-> ChatMessage) (:generics Input) (:open :decode)
-        'normalize-optional-router-view $ %{} 'CodeEntry
-          :code $ quote $ defn normalize-optional-router-view (raw)
-            if (nil? raw) None $ if (enum? raw)
-              match raw
-                (:none) None
-                (:some value)
-                  Some $ normalize-router-view value
-                _ $ raise |Invalid-optional-router
-              Some $ normalize-router-view raw
-          :schema $ quote $ Fn Input
-            -> $ Option RouterView
-            :generics Input
-            :open :decode
-        'normalize-optional-user $ %{} 'CodeEntry
-          :code $ quote $ defn normalize-optional-user (raw)
-            if (nil? raw) None $ if (enum? raw)
-              match raw
-                (:none) None
-                (:some value)
-                  Some $ decode-user-view value
-                _ $ raise |Invalid-optional-user
-              Some $ decode-user-view raw
-          :schema $ quote $ Fn Input
-            -> $ Option UserView
-            :generics Input
-            :open :decode
-        'normalize-router-view $ %{} 'CodeEntry
-          :code $ quote $ defn normalize-router-view (raw)
-            let
-                data $ data-map raw
-                payload $ data-map $ .unwrap (get data :data)
-                users $ decode-map-as
-                  .unwrap $ get payload :users
-                  Map String Dynamic
-                messages $ decode-chat-messages $ .unwrap (get payload :messages)
-                normalized $ -> payload
-                  assoc :users $ filter-map-kv users $ fn (id user)
-                    MapEntryDecision :keep id $ decode-user-view user
-                  assoc :messages messages
-              decode-map-as
-                assoc data :data $ decode-map-as normalized ChatroomData
-                , RouterView
-          :schema $ quote $ Fn Input (-> RouterView) (:generics Input) (:open :decode)
-        'normalize-session $ %{} 'CodeEntry
-          :code $ quote $ defn normalize-session (raw)
-            let
-                data $ data-map raw
-                route $ .unwrap-or (get data :router)
-                  {} $ :name :chatroom
-              decode-map-as
-                -> data (without-legacy-nil :user-id) (without-legacy-nil :nickname)
-                  assoc :router $ decode-router route
-                  assoc :messages $ filter-map-kv
-                    decode-map-as
-                      .unwrap-or (get data :messages) ({})
-                      Map String Dynamic
-                    fn (id message)
-                      MapEntryDecision :keep id $ decode-map-as (data-map message) Message
-                , Session
-          :schema $ quote $ Fn Input (-> Session) (:generics Input) (:open :decode)
         'parse-database $ %{} 'CodeEntry
           :code $ quote $ defn parse-database (content)
             match (try-parse-database content)
               (:ok db) db
               (:err detail) (raise detail)
           :schema $ quote $ Fn String (-> Db)
+          :tests $ []
+            %{} 'TestEntry (:name |legacy-map-with-optional-chat-author)
+              :code $ quote $ let
+                  db $ parse-database "|{} (:users $ {} $ |u $ {} (:id |u) (:name |Ada) (:password |hash) (:nickname nil) (:avatar nil)) (:sessions $ {}) (:messages $ {} $ |t $ {} (:id |t) (:time 1000) (:text |first) (:user-id nil))"
+                  user $ .unwrap $ get (:users db) |u
+                  timedrop-value $ .unwrap $ get (:messages db) |t
+                assert= None $ :avatar user
+                assert= None $ :nickname user
+                assert= |Ada $ :name user
+                assert= 1000 $ :time timedrop-value
+                assert= |first $ :text timedrop-value
+              :tags $ #{} :migration :unit
+            %{} 'TestEntry (:name |reject-malformed-message-time)
+              :code $ quote $ assert= true
+                .err? $ try-parse-database $ format-cirru-edn
+                  {} $ :messages $ {}
+                    |t $ {} (:id |t) (:time |bad) (:text |first)
+              :tags $ #{} :migration :unit
+            %{} 'TestEntry (:name |nominal-archive-roundtrip-keeps-optional-author)
+              :code $ quote $ let
+                  original $ Db :sessions ({}) :users
+                    {} $ |u $ User :id |u :name |Ada :nickname None :avatar None :password |hash
+                    , :messages $ {}
+                      |m $ ChatMessage :id |m :text "|hello 🌸" :time 1000 :user-id $ Some |u
+                      |g $ ChatMessage :id |g :text |guest :time 1001 :user-id None
+                  recovered $ parse-database $ format-cirru-edn original
+                assert= original recovered
+                assert= (Some |u)
+                  :user-id $ .unwrap $ get (:messages recovered) |m
+                assert= None $ :user-id $ .unwrap
+                  get (:messages recovered) |g
+                assert= true $ .err? $ try-parse-database
+                  format-cirru-edn $ {} $ :unknown |must-not-silently-drop
+              :tags $ #{} :migration :unit
         'parse-op $ %{} 'CodeEntry
           :code $ quote $ defn parse-op (raw)
             match (try-parse-op raw)
@@ -1651,15 +1503,6 @@
             Fn edn-diff/TwigVal $ -> $ Result T String
             -> $ Result T String
             :generics T
-        'without-legacy-nil $ %{} 'CodeEntry
-          :code $ quote $ defn without-legacy-nil (data key)
-            match
-              .and-then (get data key) decode-optional-string
-              (:none) (dissoc data key)
-              (:some value) (assoc data key value)
-          :schema $ quote $ Fn (Map Tag Dynamic) Tag
-            -> $ Map Tag Dynamic
-            :open :decode
       :ns $ %{} 'NsEntry $ :code
         quote $ ns app.schema $ :require (recollect.edn-diff :as edn-diff)
     'app.server $ %{} 'FileEntry
