@@ -2,7 +2,7 @@
 Impatiens: a very tiny chatroom.
 ------
 
-> Source viewer: https://repo.calcit-lang.org/calcit-viewer/?repo=TopixIM/impatiens
+> Source viewer: <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=TopixIM/impatiens" target="_blank" rel="noopener noreferrer">https://repo.calcit-lang.org/calcit-viewer/?repo=TopixIM/impatiens</a>
 
 ### Thanks
 
