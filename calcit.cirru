@@ -1778,14 +1778,14 @@
               :code $ quote $ let
                   connected $ updater schema/database (schema/Op :session/connect) 7 |connect 1
                   registered $ updater connected
-                    schema/decode-op $ :: :user/sign-up $ [] |Ada |secret
+                    schema/decode-op $ schema/WireOp :user/sign-up $ [] |Ada |secret
                     , 7 |u 2
                   logged-out $ updater registered (schema/Op :user/log-out) 7 |logout 3
                   wrong $ updater logged-out
-                    schema/decode-op $ :: :user/log-in $ [] |Ada |wrong
+                    schema/decode-op $ schema/WireOp :user/log-in $ [] |Ada |wrong
                     , 7 |wrong 4
                   logged-in $ updater wrong
-                    schema/decode-op $ :: :user/log-in $ [] |Ada |secret
+                    schema/decode-op $ schema/WireOp :user/log-in $ [] |Ada |secret
                     , 7 |login 5
                 assert= (Some |u)
                   :user-id $ .unwrap $ get (:sessions registered) 7
@@ -1802,7 +1802,7 @@
               :code $ quote $ let
                   connected $ updater schema/database (schema/Op :session/connect) 7 |connect 1
                   registered $ updater connected
-                    schema/decode-op $ :: :user/sign-up $ [] |Ada |secret
+                    schema/decode-op $ schema/WireOp :user/sign-up $ [] |Ada |secret
                     , 7 |u 2
                   sent $ updater registered (schema/Op :message/send "|hello 🌸") 7 |m 1000
                   message $ .unwrap $ get (:messages sent) |m

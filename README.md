@@ -2,6 +2,8 @@
 Impatiens: a very tiny chatroom.
 ------
 
+> Source viewer: https://repo.calcit-lang.org/calcit-viewer/?repo=TopixIM/impatiens
+
 ### Thanks
 
 * help on user experience: soyaine
