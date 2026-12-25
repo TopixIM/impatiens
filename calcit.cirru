@@ -1370,27 +1370,9 @@
           :schema $ quote $ Fn UserView (-> edn-diff/TwigVal)
         'normalize-wire-op-text $ %{} 'CodeEntry
           :code $ quote $ defn normalize-wire-op-text (raw)
-            let
-                trimmed $ trim raw
-              cond
-                  starts-with? trimmed "|%:: "
-                  let
-                      after $ trim $ .slice trimmed 4
-                      space-idx $ .unwrap-or (.find-index after "| ") -1
-                      newline-idx $ .unwrap-or (.find-index after &newline) -1
-                      split-idx $ cond
-                          and (> space-idx 0) (> newline-idx 0)
-                          if (< space-idx newline-idx) space-idx newline-idx
-                        (> space-idx 0) space-idx
-                        (> newline-idx 0) newline-idx
-                        true -1
-                    if (> split-idx 0)
-                      str "|[] " $ trim $ .slice after (&+ split-idx 1)
-                      , |
-                (starts-with? trimmed "|:: ")
-                  str "|[] " $ .slice trimmed 3
-                (starts-with? trimmed "|[] ") trimmed
-                true |
+            match (wss-wire/normalize-wire-op-text raw)
+              (:ok normalized) normalized
+              (:err _) |
           :schema $ quote $ Fn String (-> String)
         'parse-database $ %{} 'CodeEntry
           :code $ quote $ defn parse-database (content)
@@ -1596,7 +1578,7 @@
             -> $ Result T String
             :generics T
       :ns $ %{} 'NsEntry $ :code
-        quote $ ns app.schema $ :require (recollect.edn-diff :as edn-diff)
+        quote $ ns app.schema $ :require (recollect.edn-diff :as edn-diff) (wss.wire :as wss-wire)
     'app.server $ %{} 'FileEntry
       :defs $ {}
         '*client-caches $ %{} 'CodeEntry
