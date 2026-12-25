@@ -27,11 +27,10 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - uses: calcit-lang/setup-calcit@v1.5.4
+      - uses: calcit-lang/setup-calcit@v1.6.1
         with:
           deps-file: deps.cirru
           tools: calcit,caps
-          caps-version: "0.2.1"
 
       - name: Enable Corepack
         run: |
@@ -56,27 +55,9 @@ jobs:
           calcit --entry server --check-only --ns 'app.$meta' --ns app.config --ns app.schema --ns app.server --ns app.twig.container --ns app.twig.user --ns app.updater --ns app.updater.message --ns app.updater.router --ns app.updater.session --ns app.updater.user --summary-only --format json
           calcit --entry server test --require-match --summary-only --format json
 
-      - name: Load released shared test runner
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: calcit-lang/calcit
-          ref: 0.78.0
-          path: .calcit/core-test-tools
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /scripts/run-core-tests.mjs
-            /scripts/core-test-protocol.mjs
-            /scripts/core-tests-exclusions.cirru
-            /docs/installation/wasm-support.md
-
       - name: Replay portable data contracts on native and JavaScript
         run: |
-          export CALCIT_BIN="$(command -v calcit)"
-          node .calcit/core-test-tools/scripts/run-core-tests.mjs \
-            --snapshot calcit.cirru --entry default --target app.schema --backend native,js \
-            --exclusions .calcit/core-test-tools/scripts/core-tests-exclusions.cirru \
-            --support-matrix .calcit/core-test-tools/docs/installation/wasm-support.md
+          calcit calcit.cirru test --entry default --ns app.schema --backend native,js --require-match
 
       - name: Build client with CDN asset URLs
         id: asset-path
