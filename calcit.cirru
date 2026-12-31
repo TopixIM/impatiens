@@ -217,7 +217,7 @@
                         d! $ app.schema/Op :message/send $ :draft state
                         d! $ app.schema/DraftOp :chatroom $ assoc state :draft |
                     <> |Send
-          :schema $ quote $ Fn app.schema/DraftState app.schema/ChatroomData (Option String) (-> respo.schema/Component)
+          :schema $ quote $ Fn app.schema/DraftState app.schema/ChatroomData (Option String) (-> respo.schema/Component) (:features :io :state)
         'comp-message $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-message (message username mine? followed?)
             div
@@ -238,7 +238,7 @@
                   :color $ hsl 0 0 80
                   :font-size 10
                   :vertical-align :middle
-          :schema $ quote $ Fn app.schema/ChatMessage String Bool Bool (-> respo.schema/Component)
+          :schema $ quote $ Fn app.schema/ChatMessage String Bool Bool (-> respo.schema/Component) (:features :io :state)
         'comp-message-list $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-message-list (message-dict user-dict user-id)
             let
@@ -266,7 +266,7 @@
                       [] (:id message)
                         comp-message message username (= user-id author-id) followed?
                 , chunk-clear-tool
-          :schema $ quote $ Fn (Map String app.schema/ChatMessage) (Map String app.schema/UserView) (Option String) (-> respo.schema/Component)
+          :schema $ quote $ Fn (Map String app.schema/ChatMessage) (Map String app.schema/UserView) (Option String) (-> respo.schema/Component) (:features :io :state)
         'format-message-time $ %{} 'CodeEntry
           :code $ quote $ defn format-message-time (time) (raise "|JavaScript-only Luxon adapter")
           :ffi $ {} (:target :browser)
@@ -332,7 +332,7 @@
                   if dev?
                     Some $ comp-inspect |Router (:user store) style-debugger
                     , None
-          :schema $ quote $ Fn app.schema/Drafts (Option app.schema/Store) (-> respo.schema/Component) (:features :state)
+          :schema $ quote $ Fn app.schema/Drafts (Option app.schema/Store) (-> respo.schema/Component) (:features :io :state)
         'comp-dev-reel $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-dev-reel (size)
             div
@@ -359,7 +359,7 @@
                     Fn app.schema/ClientOp $ -> Unit
                     -> Unit
                   d! $ app.schema/Op :effect/persist
-          :schema $ quote $ Fn Number (-> respo.schema/Component)
+          :schema $ quote $ Fn Number (-> respo.schema/Component) (:features :io :state)
         'comp-offline $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-offline ()
             div
@@ -373,7 +373,7 @@
                       -> Unit
                     d! $ app.schema/Op :effect/connect
                 <> "|No connection!" style-alert
-          :schema $ quote $ Fn (-> respo.schema/Component)
+          :schema $ quote $ Fn (-> respo.schema/Component) (:features :io :state)
         'style-alert $ %{} 'CodeEntry
           :code $ quote $ def style-alert
             {} (:font-family "|Josefin Sans") (:font-weight 100) (:font-size 40)
@@ -413,7 +413,7 @@
               div
                 {} (:style style-pointer) (:on-click on-profile)
                 <> $ if logged-in? |Me |Guest
-          :schema $ quote $ Fn Bool (-> respo.schema/Component)
+          :schema $ quote $ Fn Bool (-> respo.schema/Component) (:features :io :state)
         'on-home $ %{} 'CodeEntry
           :code $ quote $ defn on-home (e dispatch!)
             dispatch! $ app.schema/Op :router/change $ assoc schema/router :name :chatroom
@@ -479,7 +479,7 @@
                 button $ {} (:inner-text "|Sign in")
                   :style $ merge style/button
                   :on-click $ on-submit (:username state) (:password state) false
-          :schema $ quote $ Fn app.schema/LoginState (-> respo.schema/Component) (:features :state)
+          :schema $ quote $ Fn app.schema/LoginState (-> respo.schema/Component) (:features :io :state)
         'on-submit $ %{} 'CodeEntry
           :code $ quote $ defn on-submit (username password signup?)
             fn (event dispatch!)
@@ -517,7 +517,7 @@
                 button
                   {} (:style style/button) (:on-click on-log-out)
                   <> "|Log out"
-          :schema $ quote $ Fn schema/UserView (-> respo.schema/Component)
+          :schema $ quote $ Fn schema/UserView (-> respo.schema/Component) (:features :io :state)
         'on-log-out $ %{} 'CodeEntry
           :code $ quote $ defn on-log-out (e dispatch!)
             dispatch! $ app.schema/Op :user/log-out
